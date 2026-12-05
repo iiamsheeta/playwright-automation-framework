@@ -120,9 +120,11 @@ export class AppointmentPage {
 
     this.appointmentDate = page.getByLabel("Appointment Date & Time");
 
-    this.doctorField = page.getByRole("combobox", {
-      name: "Select Doctor For Treatment",
-    });
+    this.doctorField = page
+      .getByRole("dialog")
+      .getByRole("combobox", {
+        name: /Select Doctor For Treatment/,
+      });
 
     this.colourField = page.getByRole("combobox", {
       name: "Select Colour For Appointment",
@@ -156,15 +158,19 @@ export class AppointmentPage {
       name: "Appointment Registration",
     });
 
-    this.patientInput = page.getByLabel("Patient Name");
-    this.caseIdInput = page.getByLabel("Select CaseId For Appointment");
+    this.patientInput = page
+      .getByRole("dialog")
+      .getByPlaceholder("e.g. Ram Kumar");
+    this.caseIdInput = page
+      .getByRole("dialog")
+      .getByPlaceholder("Select Case ID...");
 
     this.dropdownOptions = page.locator(
       "mat-option .mdc-list-item__primary-text",
     );
-    this.dateTimeInput = this.page.getByRole("textbox", {
-      name: "Appointment Date & Time",
-    });
+    this.dateTimeInput = this.page
+      .getByRole("dialog")
+      .getByPlaceholder("Select Date & Time");
 
     this.laterCheckbox = this.page.getByRole("checkbox", { name: "Later" });
 
@@ -369,7 +375,7 @@ export class AppointmentPage {
     await this.page
       .locator(".cdk-overlay-backdrop")
       .waitFor({ state: "hidden" })
-      .catch(() => {});
+      .catch(() => { });
   }
   async openProvisionalDiagnosisFlow() {
     await this.page.locator("table tbody tr").first().waitFor({
@@ -427,10 +433,9 @@ export class AppointmentPage {
   }
 
   async openCaseIdDropdown() {
-    await this.page
-      .getByText("Select CaseId For Appointment")
-      .locator("..")
-      .click();
+    await expect(this.caseIdInput).toBeVisible();
+
+    await this.caseIdInput.click();
 
     await expect(this.dropdownOptions.first()).toBeVisible();
   }
@@ -508,10 +513,9 @@ export class AppointmentPage {
   }
 
   async openDoctorDropdown() {
-    await this.page
-      .getByText("Select Doctor For Treatment")
-      .locator("..")
-      .click();
+    await expect(this.doctorField).toBeVisible();
+
+    await this.doctorField.click();
 
     await expect(this.dropdownOptions.first()).toBeVisible();
   }
@@ -521,10 +525,15 @@ export class AppointmentPage {
   }
 
   async openColourDropdown() {
-    await this.page
-      .getByText("Select Colour For Appointment")
-      .locator("..")
-      .click();
+    const priorityDropdown = this.page
+      .getByRole("dialog")
+      .getByRole("combobox", {
+        name: "Select Priority",
+      });
+
+    await expect(priorityDropdown).toBeVisible();
+
+    await priorityDropdown.click();
 
     await expect(this.dropdownOptions.first()).toBeVisible();
   }
@@ -562,7 +571,29 @@ export class AppointmentPage {
   }
 
   async selectModeOfPayment() {
-    return await this.selectRandomDropdownOption();
+    const paymentOptions = this.page
+      .getByRole("listbox")
+      .getByRole("option");
+
+    await expect(paymentOptions.first()).toBeVisible();
+
+    const count = await paymentOptions.count();
+
+    if (count === 0) {
+      throw new Error("No payment methods available");
+    }
+
+    const randomIndex = Math.floor(Math.random() * count);
+
+    const selectedOption = paymentOptions.nth(randomIndex);
+
+    const value = (await selectedOption.innerText()).trim();
+
+    await selectedOption.click();
+
+    console.log(`💳 Selected payment method: ${value}`);
+
+    return value;
   }
 
   async fillConsultationFees() {
@@ -639,14 +670,14 @@ export class AppointmentPage {
     await this.page
       .locator(".ngx-overlay")
       .waitFor({ state: "hidden" })
-      .catch(() => {});
+      .catch(() => { });
 
     // angular backdrop
     const overlay = this.page.locator(".cdk-overlay-backdrop");
 
     if (await overlay.isVisible().catch(() => false)) {
       await this.page.keyboard.press("Escape");
-      await overlay.waitFor({ state: "hidden" }).catch(() => {});
+      await overlay.waitFor({ state: "hidden" }).catch(() => { });
     }
   }
 }
