@@ -3,7 +3,7 @@ import { indianPatients } from "../test-data/names";
 
 export class DataFactory {
   static loginData = {
-    tenant: "testing",
+    tenant: "testing4",
     username: "admin",
     password: "password@123",
   };

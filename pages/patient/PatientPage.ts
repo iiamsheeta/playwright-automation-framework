@@ -68,8 +68,10 @@ export class PatientPage {
     // Dropdown
     this.genderDropdown = page.getByRole("combobox", { name: /gender/i });
 
-    // Save button
-    this.saveButton = page.getByRole("button", { name: /save/i });
+    // Add Patient button
+    this.saveButton = page
+      .getByRole("dialog")
+      .getByRole("button", { name: /add patient/i });
   }
 
   async navigateToPatientModule() {
@@ -118,9 +120,15 @@ export class PatientPage {
       })
       .click();
 
+    // New UI button
     await this.saveButton.click();
 
-    await this.page.waitForLoadState("networkidle");
+    // Wait for registration dialog to close
+    await expect(
+      this.page.getByRole("heading", {
+        name: "Patient Registration",
+      })
+    ).toBeHidden();
   }
 
   async verifyPatientCreated(email: string) {
