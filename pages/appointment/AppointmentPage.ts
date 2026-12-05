@@ -84,6 +84,7 @@ export class AppointmentPage {
 
     // LOCATORS
 
+
     this.firstRow = page.locator("table tbody tr").first();
 
     this.actionButton = this.firstRow.locator("button").last();
@@ -134,9 +135,13 @@ export class AppointmentPage {
       name: "Select Chair For Patient",
     });
 
-    this.modeOfPayment = page.getByRole("combobox", {
-      name: "Mode Of Payment",
-    });
+
+    this.modeOfPayment = this.page
+      .getByRole("dialog")
+      .getByRole("combobox", {
+        name: "Select Payment Mode..."
+      });
+
 
     this.consultationFees = page.locator(
       'input[formcontrolname="consultingFees"]',
@@ -181,6 +186,11 @@ export class AppointmentPage {
     });
   }
 
+  private getCalendarButton(): Locator {
+    return this.dateTimeInput
+      .locator('xpath=ancestor::*[.//button][1]')
+      .getByRole("button");
+  }
   async openCreateAppointment() {
     await this.firstRow.waitFor();
 
@@ -211,70 +221,147 @@ export class AppointmentPage {
   }
 
   async fillAppointmentForm() {
-    await this.page.locator(".ngx-overlay").waitFor({ state: "hidden" });
+    await this.page.locator(".ngx-overlay")
+      .waitFor({ state: "hidden" });
 
     await this.newCaseCheckbox.check();
 
-    const calendarButton = this.page
-      .getByRole("textbox", { name: "Appointment Date & Time" })
-      .locator("xpath=following::button[1]");
+    const calendarButton = this.getCalendarButton();
+
+    await expect(this.dateTimeInput).toBeVisible();
+    await expect(calendarButton).toBeVisible();
 
     await calendarButton.click();
 
-    await this.page.waitForSelector(".owl-dt-container");
+    await expect(
+      this.page.locator(".owl-dt-container")
+    ).toBeVisible();
 
     await this.page
       .locator(
-        ".owl-dt-calendar-cell-content:not(.owl-dt-calendar-cell-disabled)",
+        ".owl-dt-calendar-cell-content:not(.owl-dt-calendar-cell-disabled)"
       )
       .first()
       .click();
 
+
     await this.page.getByRole("button", { name: "Set" }).click();
 
-    await expect(this.appointmentDate).toHaveValue(/.+/);
+    await expect(this.dateTimeInput).toHaveValue(/.+/);
 
-    await this.doctorField.fill("Neeru");
-    await this.page.getByRole("option", { name: "Dr. Neeru Kiran" }).click();
+    // Close the date picker using Escape
+    await this.page.keyboard.press("Escape");
 
-    await this.page
-      .getByText("Select Colour For Appointment")
-      .locator("..")
-      .click();
+    const calendarPopup = this.page.locator(".owl-dt-container");
 
-    await this.page.getByRole("option").first().click();
+    await expect(calendarPopup).toBeHidden();
+
+    // Now proceed to doctor selection
+    await this.doctorField.click();
+
+    const doctorOptions = this.page.locator("mat-option");
+
+    await expect(doctorOptions.first()).toBeVisible();
+
+    const selectedDoctor = (
+      await doctorOptions.first().innerText()
+    ).trim();
+
+    await doctorOptions.first().click();
+
+    console.log(`Selected doctor: ${selectedDoctor}`);
+
+
+
+
+    // Select Appointment Color Tag
+    const dialog = this.page.getByRole("dialog");
+
+    const colorTagDropdown = dialog.getByRole("combobox", {
+      name: "Select Priority",
+    });
+
+    await colorTagDropdown.click();
+
+    const colorOptions = this.page.locator(
+      ".cdk-overlay-pane mat-option"
+    );
+
+    await expect(colorOptions.first()).toBeVisible();
+
+    const selectedColor = (
+      await colorOptions.first().innerText()
+    ).trim();
+
+    await colorOptions.first().click();
+
+    console.log(`Selected appointment color: ${selectedColor}`);
+
 
     await this.page.getByText("Select Chair For Patient").locator("..").click();
 
     await this.page.getByRole("option").first().click();
 
+
+    await expect(this.modeOfPayment).toBeVisible();
+
+
+    // Select Mode of Payment
+    await expect(this.modeOfPayment).toBeVisible();
+
     await this.modeOfPayment.click();
 
-    await this.page
-      .locator(".cdk-overlay-pane mat-option")
-      .filter({ hasText: "CASH" })
-      .click();
+    // Wait for payment dropdown options
+    const paymentListbox = this.page.getByRole("listbox");
 
+    await expect(paymentListbox).toBeVisible();
+
+    // Select CASH
+    const cashOption = paymentListbox.getByRole("option", {
+      name: "CASH",
+      exact: true
+    });
+
+    await expect(cashOption).toBeVisible();
+    await cashOption.click();
+
+    // Enter consultation fees
     const randomFees = Math.floor(Math.random() * 200) + 100;
 
     await this.consultationFees.fill(randomFees.toString());
+
   }
 
   async saveAppointment() {
     await this.saveButton.click();
   }
 
+
   async showAllAppointments() {
-    await this.page.locator("table tbody tr").first().waitFor();
 
     await this.todayFilter.click();
 
-    await this.page.locator('[role="menu"]').waitFor();
+    const menu = this.page.getByRole("menu");
 
-    await this.allFilterOption.click();
+    await expect(menu).toBeVisible();
 
+    // Select This Month instead of ALL
+    const thisMonthOption = menu.getByRole("menuitem", {
+      name: "This Month",
+      exact: true
+    });
+
+    await expect(thisMonthOption).toBeVisible();
+
+    await thisMonthOption.click();
+
+    await expect(menu).toBeHidden();
+
+    // Wait for appointment data
     await this.page.locator("table tbody tr").first().waitFor();
+
   }
+
 
   async openEditAppointment() {
     await this.showAllAppointments();
@@ -295,13 +382,14 @@ export class AppointmentPage {
   }
 
   async changeAppointmentDateToNextDay() {
-    const calendarButton = this.page
-      .getByRole("textbox", { name: "Appointment Date & Time" })
-      .locator("xpath=following::button[1]");
+    const calendarButton = this.getCalendarButton();
 
+    await expect(calendarButton).toBeVisible();
     await calendarButton.click();
 
-    await this.page.waitForSelector(".owl-dt-container");
+    await expect(
+      this.page.locator(".owl-dt-container")
+    ).toBeVisible();
 
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
@@ -316,7 +404,9 @@ export class AppointmentPage {
 
     await this.page.getByRole("button", { name: "Set" }).click();
 
-    await this.page.locator("body").click({ position: { x: 0, y: 0 } });
+    await this.page.locator("body").click({
+      position: { x: 0, y: 0 }
+    });
   }
 
   async updateAppointment() {
