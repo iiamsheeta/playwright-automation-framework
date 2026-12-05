@@ -10,7 +10,7 @@
         },
         {
           "name": "token",
-          "value": "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhZTg0YTVhNjAwYzg2YWUzNmViMjQyMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJuYW1lIjoiU3VwZXIiLCJnZW5kZXIiOiJNYWxlIiwicm9sZSI6ImFkbWluIiwidXVpZCI6IjFmMDdhMGY3LWUzZWQtNDFjYS04ZjQzLTdjMmE4ZjBlOTI2MCIsInRlbmFudElkIjoidGVzdGluZzQiLCJpc1NpZ25hdHVyZUF2YWlsYWJsZSI6ZmFsc2UsImlhdCI6MTc5NjQ1MjUxMSwiZXhwIjoxNzk2NTM4OTExfQ.ckMkNpY-xX7LrLOSP4CKtjPExJ_3NHvtB8K8lGUaxS8\""
+          "value": "\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhZTg0YTVhNjAwYzg2YWUzNmViMjQyMSIsInVzZXJuYW1lIjoiYWRtaW4iLCJuYW1lIjoiU3VwZXIiLCJnZW5kZXIiOiJNYWxlIiwicm9sZSI6ImFkbWluIiwidXVpZCI6Ijg5YmQ0NGQwLTAyNzMtNGE5NS1iYTdkLTU5MGZkYThhNTNhNSIsInRlbmFudElkIjoidGVzdGluZzQiLCJpc1NpZ25hdHVyZUF2YWlsYWJsZSI6ZmFsc2UsImlhdCI6MTc5NjQ1MzI1OSwiZXhwIjoxNzk2NTM5NjU5fQ.tiRezNXjsgzngB4XumxwSE2p5SrMBfvJh_ZeE-3mxKo\""
         },
         {
           "name": "t-info",
@@ -18,7 +18,7 @@
         },
         {
           "name": "currentUser",
-          "value": "{\"_id\":\"6ae84a5a600c86ae36eb2421\",\"userName\":\"admin\",\"email\":\"smile_ai@gmail.com\",\"phoneNumber\":\"9999999999\",\"isFirstLogin\":false,\"firstName\":\"Super\",\"lastName\":\"Admin\",\"salutation\":\"Mr.\",\"gender\":\"Male\",\"dateOfBirth\":\"2026-11-02T08:28:30.131Z\",\"age\":25,\"address\":\"Noida\",\"role\":\"admin\",\"menu\":\"my_space\",\"specialist\":\"\",\"license\":\"\",\"patientId\":\"\",\"isPrimaryPatient\":true,\"familyId\":\"\",\"cardNumber\":\"\",\"caseIds\":[],\"createdAt\":\"2026-11-02T08:31:22.695Z\",\"updatedAt\":\"2026-12-05T06:35:11.298Z\",\"__v\":4,\"tenantId\":\"testing4\",\"uuid\":\"1f07a0f7-e3ed-41ca-8f43-7c2a8f0e9260\",\"isSignatureAvailable\":false,\"id\":\"6ae84a5a600c86ae36eb2421\",\"name\":\"Super Admin\",\"profilePhotoUrl\":null}"
+          "value": "{\"_id\":\"6ae84a5a600c86ae36eb2421\",\"userName\":\"admin\",\"email\":\"smile_ai@gmail.com\",\"phoneNumber\":\"9999999999\",\"isFirstLogin\":false,\"firstName\":\"Super\",\"lastName\":\"Admin\",\"salutation\":\"Mr.\",\"gender\":\"Male\",\"dateOfBirth\":\"2026-11-02T08:28:30.131Z\",\"age\":25,\"address\":\"Noida\",\"role\":\"admin\",\"menu\":\"my_space\",\"specialist\":\"\",\"license\":\"\",\"patientId\":\"\",\"isPrimaryPatient\":true,\"familyId\":\"\",\"cardNumber\":\"\",\"caseIds\":[],\"createdAt\":\"2026-11-02T08:31:22.695Z\",\"updatedAt\":\"2026-12-05T06:47:39.169Z\",\"__v\":4,\"tenantId\":\"testing4\",\"uuid\":\"89bd44d0-0273-4a95-ba7d-590fda8a53a5\",\"isSignatureAvailable\":false,\"id\":\"6ae84a5a600c86ae36eb2421\",\"name\":\"Super Admin\",\"profilePhotoUrl\":null}"
         }
       ]
     }
