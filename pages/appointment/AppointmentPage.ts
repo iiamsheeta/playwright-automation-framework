@@ -473,7 +473,7 @@ export class AppointmentPage {
     });
 
     // ✅ Today → All
-    await this.selectMenuOption("Today", "All");
+    await this.selectMenuOption("Today", "Custom");
 
     // ✅ By Status → Confirm
     await this.selectMenuOption("By Status", "Confirm");

@@ -7,23 +7,26 @@ export class TreatmentPlanPage {
   readonly addTreatmentStepBtn: Locator;
   readonly nextStepButton: Locator;
 
+
   constructor(page: Page) {
     this.page = page;
 
+    // Page heading
     this.heading = page
       .getByRole("tabpanel", { name: /treatment planning/i })
-      .getByRole("heading", { name: /treatment steps/i })
-      .first();
+      .getByRole("heading", { name: /treatment management/i });
 
+    // Add Treatment Step button
     this.addTreatmentStepBtn = page
       .getByRole("tabpanel", { name: /treatment planning/i })
-      .locator("button")
-      .filter({ hasText: "Treatment Step" });
+      .getByRole("button", { name: /add step/i });
 
+    // Next Step button
     this.nextStepButton = page
       .getByRole("tabpanel", { name: /treatment planning/i })
       .getByRole("button", { name: /next step/i });
   }
+
 
   // =========================
   // PAGE VALIDATION
@@ -59,47 +62,77 @@ export class TreatmentPlanPage {
   // TOOTH SELECTION (Autocomplete)
   // =========================
 
-  async selectTooth(tooth: string = "55") {
-    const row = await this.getFirstRow();
 
-    const toothInput = row.getByRole("combobox", {
-      name: /teeth/i,
+  async selectTooth(tooth: string = "55") {
+    const panel = this.page.getByRole("tabpanel", {
+      name: /treatment planning/i,
     });
+
+    const toothInput = panel.getByRole("combobox").nth(0);
 
     await expect(toothInput).toBeVisible();
     await toothInput.click();
 
     const option = this.page
       .locator(".cdk-overlay-pane")
-      .getByRole("option", { name: new RegExp(`^${tooth}$`) });
+      .getByRole("option", {
+        name: new RegExp(`^${tooth}$`),
+      });
 
     await expect(option).toBeVisible();
     await option.click();
   }
+
 
   // =========================
   // PROCEDURE SELECTION (Autocomplete)
   // =========================
 
-  async selectProcedure(value: string = "Entra") {
-    const row = await this.getFirstRow();
 
-    const procedureInput = row.getByRole("combobox", {
-      name: /search procedure/i,
+
+
+  async selectProcedure(value: string = "Pulpotomy (Baby Tooth)") {
+    const panel = this.page.getByRole("tabpanel", {
+      name: /treatment planning/i,
     });
+
+    const procedureInput = panel.getByRole("combobox").nth(1);
 
     await expect(procedureInput).toBeVisible();
 
+    // Open procedure dropdown
     await procedureInput.click();
-    await procedureInput.fill(value); // 🔥 IMPORTANT
 
-    const option = this.page
-      .locator(".cdk-overlay-pane")
-      .getByRole("option", { name: new RegExp(value, "i") });
+    // Search for the required procedure
+    await procedureInput.fill(value);
+
+    // Select the exact matching Angular Material option
+    const option = this.page.getByRole("option", {
+      name: value,
+      exact: true,
+    });
 
     await expect(option).toBeVisible();
     await option.click();
+
+    // Verify selected procedure
+    await expect(procedureInput).toHaveValue(value);
+
+    // Verify Base price is automatically populated
+    const basePrice = panel
+      .getByText("Base", { exact: true })
+      .locator("..")
+      .getByRole("spinbutton");
+
+    await expect(basePrice).toBeVisible();
+    await expect(basePrice).not.toHaveValue("0");
+
+    console.log("Selected procedure:", value);
+    console.log("Automatically populated base price:", await basePrice.inputValue());
   }
+
+
+
 
   // =========================
   // PRICE INPUT
@@ -128,6 +161,7 @@ export class TreatmentPlanPage {
   // FULL FLOW (CLEAN)
   // =========================
 
+
   async completeTreatmentPlanFlow() {
     await this.verifyPageLoaded();
 
@@ -135,10 +169,9 @@ export class TreatmentPlanPage {
 
     await this.selectTooth("55");
 
-    await this.selectProcedure("Entra");
-
-    await this.enterPrice("1000");
+    await this.selectProcedure("Pulpotomy (Baby Tooth)");
 
     await this.goToNextStep();
   }
+
 }

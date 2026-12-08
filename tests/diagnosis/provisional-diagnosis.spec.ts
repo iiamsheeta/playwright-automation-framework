@@ -27,17 +27,17 @@ test.describe("Full Diagnosis → Treatment → Prescription Flow", () => {
     await diagnosisPage.goToNextStep();
 
     // Step 4: Treatment Planning Page
+
     await treatmentPage.verifyPageLoaded();
 
     await treatmentPage.clickAddTreatmentStep();
 
     await treatmentPage.selectTooth("55");
 
-    await treatmentPage.selectProcedure("Entra");
-
-    await treatmentPage.enterPrice("1000");
+    await treatmentPage.selectProcedure("Pulpotomy (Baby Tooth)");
 
     await treatmentPage.goToNextStep();
+
     const prescriptionPage = new PrescriptionPage(page);
 
     await prescriptionPage.verifyPageLoaded();
