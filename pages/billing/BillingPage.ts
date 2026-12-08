@@ -1,27 +1,27 @@
+
 import { Page, Locator, expect } from '@playwright/test';
 
 export class BillingPage {
 
   readonly page: Page;
 
-  // Buttons
+  // Billing Page
   readonly addBillBtn: Locator;
-  readonly nextBtn: Locator;
-  readonly submitBtn: Locator;
+  readonly generateBtn: Locator;
 
-  // Bill Details
-  readonly patientCaseField: Locator;
-  readonly appointmentDateField: Locator;
-  readonly treatmentNameField: Locator;
-  readonly amountField: Locator;
+  // Payments Page
+  readonly collectBtn: Locator;
 
-  // Payment Step
-  readonly discountField: Locator;
+  // Collect Payment Dialog
   readonly amountPaidField: Locator;
   readonly paymentModeField: Locator;
-  readonly amountAfterDiscount: Locator;
+  readonly notesField: Locator;
+  readonly savePaymentBtn: Locator;
 
-  // Billing Table
+  // Payment Dropdown
+  readonly cashOption: Locator;
+
+  // Invoice Table
   readonly firstBillRow: Locator;
   readonly actionButton: Locator;
   readonly downloadBillOption: Locator;
@@ -30,163 +30,307 @@ export class BillingPage {
 
     this.page = page;
 
-    // Buttons
+    // Billing Page
 
-    this.addBillBtn = page.locator('mat-icon:has-text("add_circle_outline")');
-
-    this.nextBtn = page
-      .locator('mat-dialog-container')
-      .getByRole('button', { name: 'Next' })
-      .first();
-
-    this.submitBtn = page.getByRole('button', { name: /Submit/i });
-
-    // Bill Details
-
-    this.patientCaseField = page.locator('input[formcontrolname="patientName"]');
-
-    this.appointmentDateField = page.locator('input[formcontrolname="appointmentDate"]');
-
-    this.treatmentNameField = page.getByPlaceholder('Enter Treatment Name');
-
-    this.amountField = page.getByPlaceholder('Enter Amount');
-
-   
-    // Payment Step
-
-    this.discountField = page.locator('input[formcontrolname="discount"]');
-
-    this.amountAfterDiscount = page
-      .getByRole('tabpanel', { name: 'Payment' })
-      .locator('.values-column .grid-item')
-      .nth(1);
-
-    this.amountPaidField = page.getByRole('textbox', {
-      name: 'Amount Paid by Patient'
-    });
-
-    this.paymentModeField = page.locator(
-      'mat-select[formcontrolname="modeOfPayment"]'
+    this.addBillBtn = page.locator(
+      'mat-icon:has-text("add_circle_outline")'
     );
 
+    this.generateBtn = page.getByRole('button', {
+      name: 'Generate',
+      exact: true
+    });
 
-    // Billing Table
+    // Payments Page
+
+    this.collectBtn = page.getByRole('button', {
+      name: 'Collect',
+      exact: true
+    });
+
+    // Collect Payment Dialog
+
+    this.amountPaidField = page.locator(
+      'input[formcontrolname="amountPaidNow"]'
+    );
+
+    this.paymentModeField = page.locator(
+      'mat-select[formcontrolname="paymentMode"]'
+    );
+
+    this.notesField = page.getByPlaceholder('Notes');
+
+    this.savePaymentBtn = page.getByRole('button', {
+      name: 'Save Payment',
+      exact: true
+    });
+
+    // Payment Dropdown
+
+    this.cashOption = page.getByRole('option', {
+      name: 'CASH',
+      exact: true
+    });
+
+    // Invoice Table
 
     this.firstBillRow = page.locator('table tbody tr').first();
 
-    this.actionButton =
-      this.firstBillRow.locator('button').last();
+    this.actionButton = this.firstBillRow.locator('button').last();
 
-    this.downloadBillOption =
-      page.getByRole('menuitem').filter({ hasText: 'Download' });
+    this.downloadBillOption = page
+      .getByRole('menuitem')
+      .filter({ hasText: 'Download' });
   }
 
-  
+
   // Navigation
 
- async navigateToBilling() {
+  async navigateToBilling() {
 
-  await this.page.goto('/user/billing');
+    await this.page.goto('/user/billing');
 
-  await this.page.waitForLoadState('networkidle');
+    await this.verifyBillingPageLoaded();
 
-}
+  }
+
 
   async verifyBillingPageLoaded() {
 
-  await expect(
-    this.page.locator('app-billing')
-  ).toBeVisible();
+    await expect(
+      this.page.locator('app-billing')
+    ).toBeVisible();
 
-}
+  }
 
- 
-  // Create Billing
 
-  async createBilling() {
+  // Create Billing / Open Active Treatment Plans
 
+
+  async createBilling(patientName?: string) {
+
+    // Click Add Billing
     await this.addBillBtn.click();
 
-    // open autosuggestion
-    await this.patientCaseField.click();
+    // Wait for Active Treatment Plans table
+    const rows = this.page.locator('table tbody tr');
 
-    const options = this.page.locator('mat-option');
+    await expect(rows.first()).toBeVisible();
 
-    await expect(options.first()).toBeVisible();
+    let selectedRow: Locator | null = null;
+    let generateButton: Locator | null = null;
 
-    // select latest case
-    await options.first().click();
+    const rowCount = await rows.count();
 
-    // appointment date
-    await this.appointmentDateField.click();
-    await this.page.locator('mat-option').first().click();
+    for (let i = 0; i < rowCount; i++) {
 
-    // treatment
-    await this.treatmentNameField.fill('Treatment');
+      const row = rows.nth(i);
 
-    // amount
-    await this.amountField.fill('100');
+      const rowText = await row.innerText();
 
-    await this.nextBtn.click();
+      // If a specific patient is requested,
+      // only consider that patient's row
+      if (patientName && !rowText.includes(patientName)) {
+        continue;
+      }
+
+      const button = row.getByRole('button', {
+        name: 'Generate',
+        exact: true
+      });
+
+      if (await button.count() === 0) {
+        continue;
+      }
+
+      // Select only an enabled Generate button
+      if (await button.isEnabled()) {
+
+        selectedRow = row;
+        generateButton = button;
+
+        break;
+      }
+
+      // Specific patient was requested but cannot generate
+      if (patientName) {
+        throw new Error(
+          `Generate button is disabled for ${patientName}. ` +
+          `The invoice may already be issued or the balance may be zero.`
+        );
+      }
+    }
+
+    // Verify eligible patient exists
+    expect(
+      selectedRow,
+      'No eligible patient found with an enabled Generate button'
+    ).not.toBeNull();
+
+    expect(generateButton).not.toBeNull();
+
+    console.log(
+      `Selected billing patient: ${(await selectedRow!.innerText()).trim()}`
+    );
+
+    // Generate Treatment Plan
+    await expect(generateButton!).toBeEnabled();
+
+    await generateButton!.click();
+
+    // Verify Payments Page
+    await expect(this.collectBtn.first()).toBeVisible();
+
   }
 
-  
-  // Payment Steps
 
-  async goToPaymentStep() {
 
-    const nextBtn = this.page
-      .getByRole('tabpanel', { name: 'Additional Charges' })
-      .getByRole('button', { name: 'Next' });
+  // Open Collect Payment Dialog
 
-    await nextBtn.click();
+  async openCollectPayment(
+    procedureName: string = 'Pulpotomy (Baby Tooth)'
+  ) {
+
+    const treatmentRow = this.page
+      .locator('tr')
+      .filter({ hasText: procedureName });
+
+    const collectButton = treatmentRow.getByRole('button', {
+      name: 'Collect',
+      exact: true
+    });
+
+    await expect(collectButton).toBeVisible();
+
+    await collectButton.click();
+
+    // Verify Collect Payment Dialog
+
+    await expect(this.amountPaidField).toBeVisible();
+
+    await expect(this.paymentModeField).toBeVisible();
+
   }
 
-  async completePayment() {
 
-    await this.goToPaymentStep();
+  // Complete Payment
 
-    await this.discountField.fill('0');
 
-    // wait for calculated amount
-    await expect(this.amountAfterDiscount).toHaveText(/\d+/);
+  async completePayment(
+    paymentMode: string = 'CASH',
+    notes: string = ''
+  ) {
 
-    const amount =
-      (await this.amountAfterDiscount.textContent())?.trim() ?? '0';
+    const treatmentRow = this.page
+      .locator('tr')
+      .filter({ hasText: 'Pulpotomy (Baby Tooth)' });
 
-    await this.amountPaidField.fill(amount);
+    await expect(treatmentRow).toBeVisible();
 
+    // Read Balance column dynamically
+    const headers = this.page.getByRole('columnheader');
+
+    const headerCount = await headers.count();
+    let balanceColumnIndex = -1;
+
+    for (let i = 0; i < headerCount; i++) {
+      const headerText = (await headers.nth(i).innerText()).trim();
+
+      if (headerText === 'Balance') {
+        balanceColumnIndex = i;
+        break;
+      }
+    }
+
+    expect(balanceColumnIndex).not.toBe(-1);
+
+    const balanceCell = treatmentRow
+      .getByRole('cell')
+      .nth(balanceColumnIndex);
+
+    const balanceText = (await balanceCell.innerText()).trim();
+
+    // Extract numeric balance
+    const balanceAmount = balanceText.replace(/[^\d.]/g, '');
+
+    expect(Number(balanceAmount)).toBeGreaterThan(0);
+
+    console.log(`Balance on Payments page: ${balanceText}`);
+    console.log(`Amount to be paid: ${balanceAmount}`);
+
+    // Open Collect Payment Dialog
+    await this.openCollectPayment();
+
+    // Enter the exact Balance amount
+    await this.amountPaidField.fill(balanceAmount);
+
+    // Verify entered amount
+    await expect(this.amountPaidField).toHaveValue(balanceAmount);
+
+    // Select Payment Mode
     await this.paymentModeField.click();
 
-    await this.page.getByRole('option', { name: 'CASH' }).click();
+    await this.page.getByRole('option', {
+      name: paymentMode,
+      exact: true
+    }).click();
 
-    await this.submitBtn.click();
+    // Enter Notes if provided
+    if (notes) {
+      await this.notesField.fill(notes);
+    }
 
-    await this.page.waitForLoadState('networkidle');
+    // Save Payment
+    await expect(this.savePaymentBtn).toBeEnabled();
+
+    await this.savePaymentBtn.click();
   }
+
+
 
   // Download Invoice
 
+
   async downloadBillingInvoice() {
 
+    // Verify invoice row
     await expect(this.firstBillRow).toBeVisible();
 
+    // Open invoice actions menu
     await this.actionButton.click();
 
-    await this.page.locator('[role="menu"]').waitFor();
+    const menu = this.page.locator('[role="menu"]');
 
-    const downloadPromise = this.page.waitForEvent('download');
+    await expect(menu).toBeVisible();
 
-    await this.downloadBillOption.click();
+    // Locate Download menu item
+    const downloadOption = menu.getByRole('menuitem', {
+      name: 'Download',
+      exact: true
+    });
 
-    const download = await downloadPromise;
+    await expect(downloadOption).toBeVisible();
 
+    // Start listening before clicking Download
+    const downloadPromise = this.page.waitForEvent('download', {
+      timeout: 30000
+    });
+
+    const [download] = await Promise.all([
+      downloadPromise,
+      downloadOption.click()
+    ]);
+
+    // Save downloaded invoice
     const fileName = download.suggestedFilename();
 
     const filePath = `downloads/${fileName}`;
 
     await download.saveAs(filePath);
 
-    console.log(`Invoice downloaded: ${filePath}`);
+    console.log(`Invoice downloaded successfully: ${filePath}`);
+
   }
+
+
 }
