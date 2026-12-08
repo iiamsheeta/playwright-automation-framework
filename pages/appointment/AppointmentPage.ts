@@ -479,11 +479,12 @@ export class AppointmentPage {
     await this.selectMenuOption("By Status", "Confirm");
 
     // ✅ Open 3-dot menu
-    const row = this.page.locator("table tbody tr").first();
-    const actionBtn = row.locator('button[aria-haspopup="menu"]').first();
+    const row = await this.getGreenConfirmAppointment();
 
-    await expect(actionBtn).toBeVisible();
-    await actionBtn.click();
+    const actionButton = row.locator("button").last();
+
+    await expect(actionButton).toBeVisible();
+    await actionButton.click();
 
     // ✅ Wait for overlay menu
     const menu = this.page.getByRole("menu");
@@ -770,4 +771,39 @@ export class AppointmentPage {
       await overlay.waitFor({ state: "hidden" }).catch(() => { });
     }
   }
+
+  async getGreenConfirmAppointment() {
+    const rows = this.page.locator("table tbody tr");
+
+    await expect(rows.first()).toBeVisible();
+
+    // Green date/time must be inside column 5
+    const eligibleRows = rows.filter({
+      has: this.page.locator(
+        'td:nth-child(5) .text-success'
+      )
+    }).filter({
+      has: this.page.getByText("Confirm", { exact: true })
+    });
+
+    const count = await eligibleRows.count();
+
+    if (count === 0) {
+      throw new Error(
+        "No confirmed appointment with green date/time found."
+      );
+    }
+
+    const selectedRow = eligibleRows.first();
+
+    await expect(selectedRow).toBeVisible();
+
+    console.log(
+      "Selected green confirmed appointment:",
+      await selectedRow.innerText()
+    );
+
+    return selectedRow;
+  }
+
 }
