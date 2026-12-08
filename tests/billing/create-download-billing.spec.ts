@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+
+import { test } from '@playwright/test';
 import { BillingPage } from '../../pages/billing/BillingPage';
 
 test('Create Billing and Download Invoice', async ({ page }) => {
@@ -13,6 +14,7 @@ test('Create Billing and Download Invoice', async ({ page }) => {
 
   await billingPage.completePayment();
 
+  // Opens invoice, verifies details, and downloads
   await billingPage.downloadBillingInvoice();
 
 });
