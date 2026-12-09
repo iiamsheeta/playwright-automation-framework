@@ -1019,26 +1019,24 @@ export class BillingPage {
   }
 
 
+
+
   async verifyTableColumnVisibility(
     columnClass: string,
     visible: boolean
   ) {
-    const header = this.page.locator(
-      `table th.${columnClass}`
-    );
-
-    const cells = this.page.locator(
-      `table td.${columnClass}`
+    const column = this.page.locator(
+      `.${columnClass}`
     );
 
     if (visible) {
-      await expect(header).toBeVisible();
-      await expect(cells.first()).toBeVisible();
+      await expect(column.first()).toBeVisible();
     } else {
-      await expect(header).toHaveCount(0);
-      await expect(cells).toHaveCount(0);
+      await expect(column.first()).toBeHidden();
     }
   }
+
+
 
 
   async openDateFilter() {

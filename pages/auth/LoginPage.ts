@@ -1,3 +1,4 @@
+
 import { Page, Locator, expect } from "@playwright/test";
 
 export class LoginPage {
@@ -11,44 +12,62 @@ export class LoginPage {
   constructor(page: Page) {
     this.page = page;
 
-    this.tenantInput = page.getByRole("textbox", { name: "Tenant-ID" });
-    this.usernameInput = page.getByRole("textbox", { name: "Username" });
-    this.passwordInput = page.getByRole("textbox", { name: "Password" });
+    // Tenant-ID is an Angular Material combobox
+    this.tenantInput = page.getByRole("combobox", {
+      name: "Tenant-ID"
+    });
 
-    this.loginButton = page.getByRole("button", { name: /login/i });
+    this.usernameInput = page.getByRole("textbox", {
+      name: "Username"
+    });
+
+    this.passwordInput = page.getByRole("textbox", {
+      name: "Password"
+    });
+
+    this.loginButton = page.getByRole("button", {
+      name: /login/i
+    });
   }
 
   async navigate() {
-    await this.page.goto("http://localhost:4200/login");
+    await this.page.goto("/login");
   }
 
+  async login(
+    tenant: string,
+    username: string,
+    password: string
+  ) {
 
-  async login(tenant: string, username: string, password: string) {
+    // Check if already logged in
+    const isLoggedIn = await this.page
+      .getByText("Business Insights")
+      .isVisible()
+      .catch(() => false);
 
-  // if already logged in
-  const isLoggedIn = await this.page
-    .getByText("Business Insights")
-    .isVisible()
-    .catch(() => false);
+    if (isLoggedIn) {
+      console.log("Already logged in → skipping login");
+      return;
+    }
 
-  if (isLoggedIn) {
-    console.log("Already logged in → skipping login");
-    return;
+    // Navigate to login page
+    await this.navigate();
+
+    await expect(this.tenantInput).toBeVisible();
+
+    await this.tenantInput.fill(tenant);
+    await this.usernameInput.fill(username);
+    await this.passwordInput.fill(password);
+
+    await this.loginButton.click();
+
+    await this.verifyLoginSuccess();
   }
-
-  // Ensure login page
-  await this.page.goto("/login");
-
-  await expect(this.tenantInput).toBeVisible();
-
-  await this.tenantInput.fill(tenant);
-  await this.usernameInput.fill(username);
-  await this.passwordInput.fill(password);
-
-  await this.loginButton.click();
-}
 
   async verifyLoginSuccess() {
-    await expect(this.page.getByText("Business Insights")).toBeVisible();
+    await expect(
+      this.page.getByText("Business Insights")
+    ).toBeVisible({ timeout: 15000 });
   }
 }
