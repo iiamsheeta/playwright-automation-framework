@@ -53,10 +53,10 @@ test('Verify Complete Partial Payment Flow', async ({ page }) => {
 
     // Step 12: Verify status changes to ISSUED
     await billingPage.verifyInvoiceStatus(
-        patient.patientId,
-        patient.caseId,
-        'ISSUED'
-    );
+    patient.patientId,
+    patient.caseId,
+    'ISSUED'
+);
 
     console.log('Complete Partial Payment Flow completed successfully.');
 });
