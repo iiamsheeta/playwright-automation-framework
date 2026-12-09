@@ -56,6 +56,20 @@ export class BillingPage {
 
   readonly selectedDateFilter: Locator;
 
+  // Partial Payment
+
+  readonly amountPayingInput: Locator;
+
+  readonly paymentModeDropdown: Locator;
+
+  readonly savePaymentButton: Locator;
+
+  readonly paymentSummary: Locator;
+
+  // Active Treatment Plans
+  readonly activeTreatmentPlansButton: Locator;
+  readonly activeTreatmentPlansTable: Locator;
+
 
   getColumnCheckbox(columnName: string) {
     return this.page.getByRole('checkbox', {
@@ -153,6 +167,30 @@ export class BillingPage {
     ).filter({
       has: page.locator('img')
     }).getByText('TODAY', { exact: true });
+
+    this.amountPayingInput = page.locator(
+      'input[formcontrolname="amountPaidNow"]'
+    );
+
+    this.paymentModeDropdown = page
+      .locator('mat-form-field')
+      .filter({ hasText: 'Payment Mode' })
+      .locator('mat-select');
+
+    this.savePaymentButton = page.getByRole(
+      'button',
+      { name: 'Save Payment', exact: true }
+    );
+
+    this.paymentSummary = page
+      .locator('.card')
+      .filter({ has: page.locator('h5', { hasText: 'Summary' }) });
+
+    this.activeTreatmentPlansButton = page.locator(
+      'mat-icon:has-text("add_circle_outline")'
+    );
+
+    this.activeTreatmentPlansTable = page.locator('table').first();
 
   }
 
@@ -1039,5 +1077,267 @@ export class BillingPage {
 
     console.log(`Date filter verified: ${expectedLabel}`);
   }
+
+  // =====================================
+  // Partial Payment Methods
+  // =====================================
+
+  async enterPaymentAmount(amount: number) {
+
+    await expect(this.amountPayingInput).toBeVisible();
+
+    await this.amountPayingInput.fill(
+      amount.toString()
+    );
+
+  }
+
+  async selectPaymentMode(mode: string) {
+
+    await this.paymentModeDropdown.click();
+
+    await this.page.getByRole('option', {
+      name: mode,
+      exact: true
+    }).click();
+
+  }
+
+  async verifyRemainingBalance(amount: number) {
+
+    const remainingSection = this.paymentSummary
+      .locator('div.col-md-3')
+      .filter({ hasText: 'Remaining' });
+
+    await expect(remainingSection).toContainText(
+      amount.toString()
+    );
+
+  }
+
+  async savePayment() {
+
+    await expect(this.savePaymentButton).toBeVisible();
+
+    await this.savePaymentButton.click();
+
+  }
+
+
+  async verifyBillingStatusOnPatientBillingPage(
+    patientName: string,
+    expectedStatus: string = 'PARTIALLY_PAID'
+  ) {
+
+    const patientRow = this.page
+      .locator('table tbody tr')
+      .filter({ hasText: patientName });
+
+    await expect(patientRow).toBeVisible();
+
+    await expect(patientRow).toContainText(
+      expectedStatus
+    );
+
+    console.log(
+      `Invoice status verified for ${patientName}: ${expectedStatus}`
+    );
+  }
+
+  async verifyPaidAndDueAmounts(
+    patientName: string,
+    expectedPaid: number,
+    expectedDue: number
+  ) {
+
+    const patientRow = this.page
+      .locator('table tbody tr')
+      .filter({ hasText: patientName });
+
+    await expect(patientRow).toBeVisible();
+
+    await expect(patientRow).toContainText(
+      expectedPaid.toString()
+    );
+
+    await expect(patientRow).toContainText(
+      expectedDue.toString()
+    );
+  }
+
+
+  async openActiveTreatmentPlans() {
+
+    // Save Payment redirects to Patient's Billing
+    await expect(this.page).toHaveURL(/\/user\/billing/);
+
+    await expect(
+      this.activeTreatmentPlansButton
+    ).toBeVisible();
+
+    await this.activeTreatmentPlansButton.click();
+
+    await expect(
+      this.activeTreatmentPlansTable
+    ).toBeVisible();
+
+    await expect(
+      this.page.getByText('Active Treatment Plans', {
+        exact: true
+      })
+    ).toBeVisible();
+  }
+
+
+  async verifyPartialPaymentStatus(
+    patientName: string
+  ) {
+
+    const patientRow = this.activeTreatmentPlansTable
+      .locator('tbody tr')
+      .filter({ hasText: patientName });
+
+    await expect(patientRow).toBeVisible();
+
+    // Find Invoice Status column dynamically
+    const invoiceStatusHeader =
+      this.activeTreatmentPlansTable.getByRole(
+        'columnheader',
+        {
+          name: 'Invoice Status',
+          exact: true
+        }
+      );
+
+    const columnIndex = await invoiceStatusHeader.evaluate(
+      (element) =>
+        Array.from(element.parentElement!.children)
+          .indexOf(element)
+    );
+
+    // Locate the corresponding cell
+    const invoiceStatus = patientRow
+      .locator('td')
+      .nth(columnIndex);
+
+    await expect(invoiceStatus).toContainText(
+      'PARTIALLY_PAID'
+    );
+
+    console.log(
+      `Partial payment status verified for ${patientName}`
+    );
+  }
+
+
+  async getCurrentBalance(): Promise<number> {
+
+    const balanceSection = this.paymentSummary
+      .locator('div.col-md-3')
+      .filter({ hasText: 'Current Balance' });
+
+    const balanceValue = balanceSection.locator('.fw-bold');
+
+    await expect(balanceValue).toBeVisible();
+
+    const balanceText = await balanceValue.innerText();
+
+    return this.parseAmount(balanceText);
+  }
+
+
+
+  async getDraftPatient(): Promise<string> {
+
+    const table = this.activeTreatmentPlansTable;
+
+    const statusHeader = table.getByRole('columnheader', {
+      name: 'Invoice Status',
+      exact: true
+    });
+
+    const patientHeader = table.getByRole('columnheader', {
+      name: 'Patient Name',
+      exact: true
+    });
+
+    const statusIndex = await statusHeader.evaluate(
+      element =>
+        Array.from(element.parentElement!.children).indexOf(element)
+    );
+
+    const patientIndex = await patientHeader.evaluate(
+      element =>
+        Array.from(element.parentElement!.children).indexOf(element)
+    );
+
+    const rows = table.locator('tbody tr');
+
+    await expect(rows.first()).toBeVisible();
+
+    for (let i = 0; i < await rows.count(); i++) {
+
+      const row = rows.nth(i);
+      const cells = row.locator('td');
+
+      const status = (await cells.nth(statusIndex).innerText()).trim();
+
+      if (status !== 'DRAFT') {
+        continue;
+      }
+
+      const patientName = (
+        await cells.nth(patientIndex).innerText()
+      ).trim();
+
+      const generateButton = row.getByRole('button', {
+        name: 'Generate',
+        exact: true
+      });
+
+      if (await generateButton.isEnabled()) {
+
+        console.log(`DRAFT patient selected: ${patientName}`);
+
+        return patientName;
+      }
+    }
+
+    throw new Error(
+      'No patient with DRAFT invoice status and enabled Generate button was found'
+    );
+  }
+
+
+  async generateInvoiceForPatient(patientName: string) {
+
+    const table = this.activeTreatmentPlansTable;
+    const rows = table.locator('tbody tr');
+
+    await expect(rows.first()).toBeVisible();
+
+    const patientRow = rows.filter({
+      hasText: patientName
+    });
+
+    await expect(patientRow).toHaveCount(1);
+
+    const generateButton = patientRow.getByRole('button', {
+      name: 'Generate',
+      exact: true
+    });
+
+    await expect(generateButton).toBeVisible();
+    await expect(generateButton).toBeEnabled();
+
+    console.log(`Generating invoice for: ${patientName}`);
+
+    await generateButton.click();
+
+    await expect(this.collectBtn.first()).toBeVisible();
+  }
+
+
+
 
 }
