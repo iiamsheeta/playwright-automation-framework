@@ -619,67 +619,75 @@ export class BillingPage {
   // Open View Invoice Dialog
   // ----------------------------------------
 
-  async openInvoiceDialog(
-    patientName?: string
-  ) {
 
+
+  async openInvoiceDialog(patientName?: string) {
     if (!this.expectedInvoice) {
-      throw new Error(
-        'Invoice expected data has not been captured'
-      );
+      throw new Error('Invoice expected data has not been captured');
     }
 
     const selectedPatient =
       patientName || this.expectedInvoice.patientName;
 
     const invoiceTable = this.page.locator('table').first();
+    const rows = invoiceTable.locator('tbody tr');
 
-    const patientRow = invoiceTable
-      .locator('tbody tr')
-      .filter({ hasText: selectedPatient });
+    let patientRow = null;
+
+    // Find the exact patient and case combination
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i);
+
+      const rowPatientName = (
+        await this.getCellByHeader(invoiceTable, row, 'Patient')
+      ).trim();
+
+      const rowCaseId = (
+        await this.getCellByHeader(invoiceTable, row, 'Case Id')
+      ).trim();
+
+      if (
+        rowPatientName === selectedPatient &&
+        rowCaseId === this.expectedInvoice.caseId
+      ) {
+        patientRow = row;
+        break;
+      }
+    }
+
+    if (!patientRow) {
+      throw new Error(
+        `Invoice row not found for ${selectedPatient}, Case ID: ${this.expectedInvoice.caseId}`
+      );
+    }
 
     await expect(patientRow).toBeVisible();
 
-    // Capture generated invoice number and Patient ID
-
-    this.expectedInvoice.invoiceNumber =
+    // Capture generated invoice details
+    this.expectedInvoice.invoiceNumber = (
       await this.getCellByHeader(
         invoiceTable,
         patientRow,
         'Invoice Number'
-      );
-
-    this.expectedInvoice.patientId =
-      (
-        await this.getCellByHeader(
-          invoiceTable,
-          patientRow,
-          'Patient Id'
-        )
-      ).trim();
-
-    const invoiceCaseId = (
-      await this.getCellByHeader(
-        invoiceTable,
-        patientRow,
-        'Case Id'
       )
     ).trim();
 
-    expect(invoiceCaseId).toBe(
-      this.expectedInvoice.caseId
-    );
+    this.expectedInvoice.patientId = (
+      await this.getCellByHeader(
+        invoiceTable,
+        patientRow,
+        'Patient Id'
+      )
+    ).trim();
 
     console.log(
       `Generated Invoice Number: ${this.expectedInvoice.invoiceNumber}`
     );
 
-    // Open action menu
-
+    // Open action menu for the matching invoice only
     await patientRow.locator('button').last().click();
 
     const menu = this.page.locator('[role="menu"]');
-
     await expect(menu).toBeVisible();
 
     const viewInvoiceOption = menu.getByRole('menuitem', {
@@ -688,11 +696,9 @@ export class BillingPage {
     });
 
     await expect(viewInvoiceOption).toBeVisible();
-
     await viewInvoiceOption.click();
 
-    // Verify Invoice Dialog
-
+    // Verify invoice dialog
     await expect(this.invoiceDialog).toBeVisible();
 
     await expect(
@@ -701,8 +707,9 @@ export class BillingPage {
         exact: true
       })
     ).toBeVisible();
-
   }
+
+
 
   // ----------------------------------------
   // Verify Invoice Details Dynamically
@@ -1188,42 +1195,49 @@ export class BillingPage {
 
 
   async verifyPartialPaymentStatus(
-    patientName: string
+    patientId: string,
+    caseId: string
   ) {
+    const table = this.activeTreatmentPlansTable;
+    const rows = table.locator('tbody tr');
 
-    const patientRow = this.activeTreatmentPlansTable
-      .locator('tbody tr')
-      .filter({ hasText: patientName });
+    let patientRow = null;
 
-    await expect(patientRow).toBeVisible();
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i);
+      const cells = row.locator('td');
 
-    // Find Invoice Status column dynamically
-    const invoiceStatusHeader =
-      this.activeTreatmentPlansTable.getByRole(
-        'columnheader',
-        {
-          name: 'Invoice Status',
-          exact: true
-        }
+      const rowPatientId = (await cells.nth(0).innerText()).trim();
+      const rowCaseId = (await cells.nth(1).innerText()).trim();
+
+      if (rowPatientId === patientId && rowCaseId === caseId) {
+        patientRow = row;
+        break;
+      }
+    }
+
+    if (!patientRow) {
+      throw new Error(
+        `Patient not found: Patient ID ${patientId}, Case ID ${caseId}`
       );
+    }
 
-    const columnIndex = await invoiceStatusHeader.evaluate(
-      (element) =>
-        Array.from(element.parentElement!.children)
-          .indexOf(element)
+    const statusHeader = table.getByRole('columnheader', {
+      name: 'Invoice Status',
+      exact: true
+    });
+
+    const statusIndex = await statusHeader.evaluate(
+      element =>
+        Array.from(element.parentElement!.children).indexOf(element)
     );
 
-    // Locate the corresponding cell
-    const invoiceStatus = patientRow
-      .locator('td')
-      .nth(columnIndex);
+    const invoiceStatus = patientRow.locator('td').nth(statusIndex);
 
-    await expect(invoiceStatus).toContainText(
-      'PARTIALLY_PAID'
-    );
+    await expect(invoiceStatus).toContainText('PARTIALLY_PAID');
 
     console.log(
-      `Partial payment status verified for ${patientName}`
+      `Partial payment status verified for Patient ID ${patientId}, Case ID ${caseId}`
     );
   }
 
@@ -1245,17 +1259,17 @@ export class BillingPage {
 
 
 
-  async getDraftPatient(): Promise<string> {
 
+  async getDraftPatient(): Promise<{
+    patientName: string;
+    patientId: string;
+    caseId: string;
+  }> {
     const table = this.activeTreatmentPlansTable;
+    const rows = table.locator('tbody tr');
 
     const statusHeader = table.getByRole('columnheader', {
       name: 'Invoice Status',
-      exact: true
-    });
-
-    const patientHeader = table.getByRole('columnheader', {
-      name: 'Patient Name',
       exact: true
     });
 
@@ -1264,29 +1278,13 @@ export class BillingPage {
         Array.from(element.parentElement!.children).indexOf(element)
     );
 
-    const patientIndex = await patientHeader.evaluate(
-      element =>
-        Array.from(element.parentElement!.children).indexOf(element)
-    );
-
-    const rows = table.locator('tbody tr');
-
-    await expect(rows.first()).toBeVisible();
-
     for (let i = 0; i < await rows.count(); i++) {
-
       const row = rows.nth(i);
       const cells = row.locator('td');
 
       const status = (await cells.nth(statusIndex).innerText()).trim();
 
-      if (status !== 'DRAFT') {
-        continue;
-      }
-
-      const patientName = (
-        await cells.nth(patientIndex).innerText()
-      ).trim();
+      if (status !== 'DRAFT') continue;
 
       const generateButton = row.getByRole('button', {
         name: 'Generate',
@@ -1294,10 +1292,15 @@ export class BillingPage {
       });
 
       if (await generateButton.isEnabled()) {
+        const patientId = (await cells.nth(0).innerText()).trim();
+        const caseId = (await cells.nth(1).innerText()).trim();
+        const patientName = (await cells.nth(2).innerText()).trim();
 
-        console.log(`DRAFT patient selected: ${patientName}`);
+        console.log(
+          `DRAFT patient selected: ${patientName}, Patient ID: ${patientId}, Case ID: ${caseId}`
+        );
 
-        return patientName;
+        return { patientName, patientId, caseId };
       }
     }
 
@@ -1307,18 +1310,37 @@ export class BillingPage {
   }
 
 
-  async generateInvoiceForPatient(patientName: string) {
 
+
+  async generateInvoiceForPatient(
+    patientId: string,
+    caseId: string
+  ) {
     const table = this.activeTreatmentPlansTable;
     const rows = table.locator('tbody tr');
 
-    await expect(rows.first()).toBeVisible();
+    let patientRow = null;
 
-    const patientRow = rows.filter({
-      hasText: patientName
-    });
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i);
+      const cells = row.locator('td');
 
-    await expect(patientRow).toHaveCount(1);
+      const rowPatientId = (await cells.nth(0).innerText()).trim();
+      const rowCaseId = (await cells.nth(1).innerText()).trim();
+
+      if (rowPatientId === patientId && rowCaseId === caseId) {
+        patientRow = row;
+        break;
+      }
+    }
+
+    if (!patientRow) {
+      throw new Error(
+        `Patient row not found: Patient ID ${patientId}, Case ID ${caseId}`
+      );
+    }
+
+    await expect(patientRow).toContainText('DRAFT');
 
     const generateButton = patientRow.getByRole('button', {
       name: 'Generate',
@@ -1328,12 +1350,216 @@ export class BillingPage {
     await expect(generateButton).toBeVisible();
     await expect(generateButton).toBeEnabled();
 
-    console.log(`Generating invoice for: ${patientName}`);
+    console.log(
+      `Generating invoice for Patient ID: ${patientId}, Case ID: ${caseId}`
+    );
 
     await generateButton.click();
 
     await expect(this.collectBtn.first()).toBeVisible();
   }
+
+
+
+
+  async getPartiallyPaidPatient(): Promise<{
+    patientName: string;
+    patientId: string;
+    caseId: string;
+  }> {
+    const table = this.activeTreatmentPlansTable;
+    const rows = table.locator('tbody tr');
+
+    const statusHeader = table.getByRole('columnheader', {
+      name: 'Invoice Status',
+      exact: true
+    });
+
+    const statusIndex = await statusHeader.evaluate(
+      element =>
+        Array.from(element.parentElement!.children).indexOf(element)
+    );
+
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i);
+      const cells = row.locator('td');
+
+      const status = (await cells.nth(statusIndex).innerText()).trim();
+
+      if (status === 'PARTIALLY_PAID') {
+        const patientId = (await cells.nth(0).innerText()).trim();
+        const caseId = (await cells.nth(1).innerText()).trim();
+        const patientName = (await cells.nth(2).innerText()).trim();
+
+        console.log(
+          `PARTIALLY_PAID patient selected: ${patientName}, Patient ID: ${patientId}, Case ID: ${caseId}`
+        );
+
+        return { patientName, patientId, caseId };
+      }
+    }
+
+    throw new Error(
+      'No patient with PARTIALLY_PAID invoice status was found'
+    );
+  }
+
+
+  async goToPatientsBilling() {
+
+    const breadcrumb = this.page.getByText(
+      "Patient's Billing",
+      { exact: true }
+    );
+
+    await expect(breadcrumb).toBeVisible();
+
+    await breadcrumb.click();
+
+    // Verify navigation back to Patient's Billing
+    await expect(this.page).not.toHaveURL(/\/invoice$/);
+
+    console.log('Navigated back to Patient\'s Billing');
+  }
+
+
+
+
+  async verifyInvoiceStatus(
+    patientId: string,
+    caseId: string,
+    expectedStatus: string
+  ) {
+    const table = this.activeTreatmentPlansTable;
+    const rows = table.locator('tbody tr');
+
+    const statusHeader = table.getByRole('columnheader', {
+      name: 'Invoice Status',
+      exact: true
+    });
+
+    const statusIndex = await statusHeader.evaluate(
+      element =>
+        Array.from(element.parentElement!.children).indexOf(element)
+    );
+
+    const matchingRows = [];
+
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i);
+      const cells = row.locator('td');
+
+      const rowPatientId = (await cells.nth(0).innerText()).trim();
+      const rowCaseId = (await cells.nth(1).innerText()).trim();
+
+      if (rowPatientId === patientId && rowCaseId === caseId) {
+        matchingRows.push(row);
+      }
+    }
+
+    expect(matchingRows.length).toBeGreaterThan(0);
+
+    for (const row of matchingRows) {
+      const invoiceStatus = row.locator('td').nth(statusIndex);
+
+      await expect(invoiceStatus).toHaveText(expectedStatus);
+    }
+
+    console.log(
+      `Invoice status verified as ${expectedStatus} for Patient ID ${patientId}, Case ID ${caseId}. Matching rows: ${matchingRows.length}`
+    );
+  }
+
+
+  async openPatientInvoiceActions(patientName: string) {
+    const patientRow = this.page
+      .locator('table tbody tr')
+      .filter({ hasText: patientName });
+
+    await expect(patientRow).toHaveCount(1);
+
+    const actionButton = patientRow.getByRole('button').last();
+
+    await expect(actionButton).toBeVisible();
+    await actionButton.click();
+
+    const menuItems = this.page.locator(
+      '.mat-mdc-menu-panel button, .mat-mdc-menu-panel [role="menuitem"]'
+    );
+
+    await expect(menuItems.first()).toBeVisible();
+
+    console.log(
+      'Available invoice actions:',
+      await menuItems.allInnerTexts()
+    );
+  }
+
+
+
+  async generateInvoiceForPartiallyPaidPatient(
+    patientId: string,
+    caseId: string
+  ) {
+    const table = this.activeTreatmentPlansTable;
+    const rows = table.locator('tbody tr');
+
+    const statusHeader = table.getByRole('columnheader', {
+      name: 'Invoice Status',
+      exact: true
+    });
+
+    const statusIndex = await statusHeader.evaluate(
+      element =>
+        Array.from(element.parentElement!.children).indexOf(element)
+    );
+
+    let patientRow = null;
+
+    for (let i = 0; i < await rows.count(); i++) {
+      const row = rows.nth(i);
+      const cells = row.locator('td');
+
+      const rowPatientId = (await cells.nth(0).innerText()).trim();
+      const rowCaseId = (await cells.nth(1).innerText()).trim();
+      const invoiceStatus = (
+        await cells.nth(statusIndex).innerText()
+      ).trim();
+
+      if (
+        rowPatientId === patientId &&
+        rowCaseId === caseId &&
+        invoiceStatus === 'PARTIALLY_PAID'
+      ) {
+        patientRow = row;
+        break;
+      }
+    }
+
+    if (!patientRow) {
+      throw new Error(
+        `PARTIALLY_PAID record not found for Patient ID ${patientId}, Case ID ${caseId}`
+      );
+    }
+
+    const generateButton = patientRow.getByRole('button', {
+      name: 'Generate',
+      exact: true
+    });
+
+    await expect(generateButton).toBeVisible();
+    await expect(generateButton).toBeEnabled();
+
+    await generateButton.click();
+
+    await expect(this.collectBtn.first()).toBeVisible();
+
+    console.log(
+      `Opened payment page for Patient ID: ${patientId}, Case ID: ${caseId}`
+    );
+  }
+
+
 
 
 

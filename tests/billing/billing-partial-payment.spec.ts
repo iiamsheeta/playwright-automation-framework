@@ -14,13 +14,16 @@ test('Verify Billing Partial Payment Flow', async ({ page }) => {
     await billingPage.openActiveTreatmentPlans();
 
     // Step 3: Dynamically find a DRAFT patient
-    const patientName =
-        await billingPage.getDraftPatient();
 
-    console.log(`Selected DRAFT patient: ${patientName}`);
+    const patient = await billingPage.getDraftPatient();
 
-    // Step 4: Generate invoice
-    await billingPage.generateInvoiceForPatient(patientName);
+    console.log(`Selected DRAFT patient: ${patient.patientName}`);
+
+    await billingPage.generateInvoiceForPatient(
+        patient.patientId,
+        patient.caseId
+    );
+
 
     // Step 5: Open Collect Payment
     await billingPage.openCollectPayment();
@@ -59,7 +62,10 @@ test('Verify Billing Partial Payment Flow', async ({ page }) => {
     await billingPage.openActiveTreatmentPlans();
 
     // Step 13: Verify PARTIALLY_PAID status
-    await billingPage.verifyPartialPaymentStatus(patientName);
+    await billingPage.verifyPartialPaymentStatus(
+        patient.patientId,
+        patient.caseId
+    );
 
     console.log('Partial Payment Flow completed successfully.');
 
