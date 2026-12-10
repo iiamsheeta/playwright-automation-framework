@@ -32,5 +32,6 @@ test('Verify Billing Date Filter Options', async ({ page }) => {
     // Verify Custom option opens custom date selection
     await billingPage.openDateFilter();
     await billingPage.selectDateFilter('Custom');
+    await billingPage.verifyDateFilterSelected('Custom');
 
 });

@@ -154,9 +154,9 @@ export class BillingPage {
     );
 
 
-    this.dateFilterButton = page.locator(
-      'button.mat-mdc-menu-trigger'
-    ).filter({ hasText: 'By Status' });
+    this.dateFilterButton = page
+      .locator('button.mat-mdc-menu-trigger')
+      .filter({ hasText: /Today|Weekly|Monthly|Custom/ });
 
     this.dateFilterMenu = page.locator(
       'div.mat-mdc-menu-panel'
