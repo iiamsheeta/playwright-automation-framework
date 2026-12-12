@@ -191,10 +191,21 @@ export class AppointmentPage {
       .locator('xpath=ancestor::*[.//button][1]')
       .getByRole("button");
   }
-  async openCreateAppointment() {
-    await this.firstRow.waitFor();
+  async openCreateAppointment(patientIdentifier?: string) {
+    const rows = this.page.locator("table tbody tr");
+    await rows.first().waitFor({ state: "visible" });
 
-    await this.actionButton.click();
+    let patientRow: Locator;
+    if (patientIdentifier) {
+      patientRow = rows.filter({ hasText: patientIdentifier }).first();
+    } else {
+      const rowCount = await rows.count();
+      const randomIndex = Math.floor(Math.random() * rowCount);
+      patientRow = rows.nth(randomIndex);
+    }
+
+    await patientRow.waitFor({ state: "visible" });
+    await patientRow.locator("button").last().click();
 
     await this.page.locator('[role="menu"]').waitFor();
 
@@ -237,12 +248,46 @@ export class AppointmentPage {
       this.page.locator(".owl-dt-container")
     ).toBeVisible();
 
-    await this.page
-      .locator(
-        ".owl-dt-calendar-cell-content:not(.owl-dt-calendar-cell-disabled)"
-      )
-      .first()
-      .click();
+    const calendarCells = this.page.locator(".owl-dt-calendar-cell");
+    const todayCell = this.page.locator(".owl-dt-calendar-cell-today");
+    await expect(todayCell).toBeVisible();
+
+    const todayIndex = await todayCell.evaluate((today) => {
+      const cell = today.closest(".owl-dt-calendar-cell");
+      if (!cell) return -1;
+
+      const cells = Array.from(
+        cell.parentElement!.parentElement!.querySelectorAll(
+          ".owl-dt-calendar-cell",
+        ),
+      );
+      return cells.indexOf(cell);
+    });
+
+    if (todayIndex < 0) {
+      throw new Error("Could not identify today's appointment date in the calendar.");
+    }
+
+    const totalCells = await calendarCells.count();
+    let futureDateSelected = false;
+
+    // Select the next enabled calendar day after today.
+    for (let index = todayIndex + 1; index < totalCells; index++) {
+      const cell = calendarCells.nth(index);
+      const isDisabled = await cell.evaluate((element) =>
+        element.classList.contains("owl-dt-calendar-cell-disabled"),
+      );
+
+      if (!isDisabled) {
+        await cell.locator(".owl-dt-calendar-cell-content").click();
+        futureDateSelected = true;
+        break;
+      }
+    }
+
+    if (!futureDateSelected) {
+      throw new Error("No enabled future appointment date is available.");
+    }
 
 
     await this.page.getByRole("button", { name: "Set" }).click();
@@ -271,6 +316,30 @@ export class AppointmentPage {
 
     console.log(`Selected doctor: ${selectedDoctor}`);
 
+    const availableTimeSlots = this.page.getByRole("listbox", {
+      name: /Available appointment time slots/i,
+    });
+    const availableSlots = availableTimeSlots.getByRole("option");
+    const slotCount = await availableSlots.count();
+    if (slotCount > 0) {
+      const availableMessage = this.page.getByText(/Slot is available:/i);
+      let foundAvailableSlot = false;
+
+      for (let index = 0; index < slotCount; index++) {
+        await availableSlots.nth(index).click();
+        try {
+          await expect(availableMessage).toBeVisible({ timeout: 1500 });
+          foundAvailableSlot = true;
+          break;
+        } catch {
+          // The slot was occupied; try the next option from the available slots list.
+        }
+      }
+
+      if (!foundAvailableSlot) {
+        throw new Error("No available appointment time slot could be selected.");
+      }
+    }
 
 
 
@@ -297,10 +366,16 @@ export class AppointmentPage {
 
     console.log(`Selected appointment color: ${selectedColor}`);
 
+    // The priority picker remains open after selection; close it before opening chair options.
+    await this.page.keyboard.press("Escape");
+    await colorOptions.first().waitFor({ state: "hidden" });
+    await this.chairField.click();
 
-    await this.page.getByText("Select Chair For Patient").locator("..").click();
-
-    await this.page.getByRole("option").first().click();
+    const chairOption = this.page
+      .getByRole("listbox")
+      .getByRole("option", { name: "CHAIR 1", exact: true });
+    await expect(chairOption).toBeVisible();
+    await chairOption.click();
 
 
     await expect(this.modeOfPayment).toBeVisible();
@@ -312,18 +387,24 @@ export class AppointmentPage {
     await this.modeOfPayment.click();
 
     // Wait for payment dropdown options
-    const paymentListbox = this.page.getByRole("listbox");
+    const cashOption = this.page.getByRole("option", {
+      name: "CASH",
+      exact: true,
+    });
+    const paymentListbox = this.page
+      .getByRole("listbox")
+      .filter({ has: cashOption });
 
     await expect(paymentListbox).toBeVisible();
 
     // Select CASH
-    const cashOption = paymentListbox.getByRole("option", {
+    const scopedCashOption = paymentListbox.getByRole("option", {
       name: "CASH",
-      exact: true
+      exact: true,
     });
 
-    await expect(cashOption).toBeVisible();
-    await cashOption.click();
+    await expect(scopedCashOption).toBeVisible();
+    await scopedCashOption.click();
 
     // Enter consultation fees
     const randomFees = Math.floor(Math.random() * 200) + 100;
@@ -467,6 +548,22 @@ export class AppointmentPage {
       .waitFor({ state: "hidden" })
       .catch(() => { });
   }
+  async hasGreenConfirmedAppointment() {
+    await this.page.locator("table tbody tr").first().waitFor({
+      state: "visible",
+    });
+
+    await this.selectMenuOption("Today", "Custom");
+    await this.selectMenuOption("By Status", "Confirm");
+
+    const eligibleRows = this.page
+      .locator("table tbody tr")
+      .filter({ has: this.page.locator("td:nth-child(5) .text-success") })
+      .filter({ has: this.page.getByText("Confirm", { exact: true }) });
+
+    return (await eligibleRows.count()) > 0;
+  }
+
   async openProvisionalDiagnosisFlow() {
     await this.page.locator("table tbody tr").first().waitFor({
       state: "visible",

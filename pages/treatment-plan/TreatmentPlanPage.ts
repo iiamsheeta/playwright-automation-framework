@@ -63,12 +63,12 @@ export class TreatmentPlanPage {
   // =========================
 
 
-  async selectTooth(tooth: string = "55") {
+  async selectTooth(tooth: string = "55", stepIndex: number = 0) {
     const panel = this.page.getByRole("tabpanel", {
       name: /treatment planning/i,
     });
 
-    const toothInput = panel.getByRole("combobox").nth(0);
+    const toothInput = panel.getByRole("combobox").nth(stepIndex * 3);
 
     await expect(toothInput).toBeVisible();
     await toothInput.click();
@@ -91,12 +91,12 @@ export class TreatmentPlanPage {
 
 
 
-  async selectProcedure(value: string = "Pulpotomy (Baby Tooth)") {
+  async selectProcedure(value: string = "Pulpotomy (Baby Tooth)", stepIndex: number = 0) {
     const panel = this.page.getByRole("tabpanel", {
       name: /treatment planning/i,
     });
 
-    const procedureInput = panel.getByRole("combobox").nth(1);
+    const procedureInput = panel.getByRole("combobox").nth(stepIndex * 3 + 1);
 
     await expect(procedureInput).toBeVisible();
 
@@ -121,6 +121,7 @@ export class TreatmentPlanPage {
     // Verify Base price is automatically populated
     const basePrice = panel
       .getByText("Base", { exact: true })
+      .nth(stepIndex)
       .locator("..")
       .getByRole("spinbutton");
 
@@ -129,6 +130,34 @@ export class TreatmentPlanPage {
 
     console.log("Selected procedure:", value);
     console.log("Automatically populated base price:", await basePrice.inputValue());
+  }
+
+  async selectFirstAvailableProcedure(stepIndex: number = 0) {
+    const panel = this.page.getByRole("tabpanel", {
+      name: /treatment planning/i,
+    });
+    const procedureInput = panel.getByRole("combobox").nth(stepIndex * 3 + 1);
+
+    await procedureInput.click();
+    const firstOption = this.page
+      .locator(".cdk-overlay-pane")
+      .getByRole("option")
+      .first();
+    await expect(firstOption).toBeVisible();
+
+    const procedureName = (await firstOption.innerText()).trim();
+    await firstOption.click();
+    await expect(procedureInput).toHaveValue(procedureName);
+
+    const basePrice = panel
+      .getByText("Base", { exact: true })
+      .nth(stepIndex)
+      .locator("..")
+      .getByRole("spinbutton");
+    await expect(basePrice).toBeVisible();
+    await expect(basePrice).not.toHaveValue("0");
+
+    return procedureName;
   }
 
 
