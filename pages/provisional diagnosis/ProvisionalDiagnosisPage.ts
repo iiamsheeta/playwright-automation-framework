@@ -9,6 +9,7 @@ export class ProvisionalDiagnosisPage {
   readonly extraOralFinding: Locator;
   readonly pastMedicalHistory: Locator;
   readonly additionalComment: Locator;
+  readonly dentalChartDropdown: Locator;
 
   // Tooth Selection
 
@@ -17,6 +18,7 @@ export class ProvisionalDiagnosisPage {
   // Dialog (Clinical Findings)
 
   readonly dialog: Locator;
+  readonly dialogCloseBtn: Locator;
   readonly findingCheckbox: (finding: string) => Locator;
   readonly dialogSubmitBtn: Locator;
 
@@ -40,6 +42,9 @@ export class ProvisionalDiagnosisPage {
     this.additionalComment = page.getByRole("textbox", {
       name: /Additional Comment/i,
     });
+    this.dentalChartDropdown = page.getByRole("combobox", {
+      name: /Select Dental Chart/i,
+    });
 
     // Tooth selector (dynamic)
     this.tooth = (toothNumber: string) =>
@@ -47,14 +52,21 @@ export class ProvisionalDiagnosisPage {
 
     // Dialog
     this.dialog = page.getByRole("dialog");
+    this.dialogCloseBtn = this.dialog.getByRole("button").last();
 
-    this.findingCheckbox = (finding: string) =>
-      page.getByRole("checkbox", { name: new RegExp(finding, "i") });
+    this.findingCheckbox = (finding: string) => {
+      const escapedFinding = finding.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return page.getByRole("checkbox", {
+        name: new RegExp(`^${escapedFinding}$`, "i"),
+      });
+    };
 
     this.dialogSubmitBtn = page.getByRole("button", { name: /^Submit$/ });
 
     // Navigation
-    this.nextStepButton = page.getByRole("button", { name: "Next Step" });
+    this.nextStepButton = page
+      .getByRole("tabpanel", { name: /Provisional Diagnosis/i })
+      .getByRole("button", { name: "Next Step" });
   }
 
   //  COMMON HELPERS
@@ -128,6 +140,51 @@ export class ProvisionalDiagnosisPage {
 
   async addComment() {
     await this.additionalComment.fill("Initial diagnosis recorded");
+  }
+
+  async selectDentalChart(chartName: string) {
+    await this.dentalChartDropdown.click();
+
+    const chartOption = this.page
+      .locator(".cdk-overlay-pane")
+      .getByRole("option", { name: chartName, exact: true });
+
+    await expect(chartOption).toBeVisible();
+    await chartOption.click();
+
+    const confirmationHeading = this.page.getByRole("heading", {
+      name: "Change Dental Chart?",
+    });
+    if (await confirmationHeading.isVisible().catch(() => false)) {
+      await this.page.getByRole("button", { name: "Confirm", exact: true }).click();
+      await expect(confirmationHeading).toBeHidden();
+    }
+  }
+
+  async selectToothAndFindings(toothNumber: string, findings: string[]) {
+    await this.safeClick(this.tooth(toothNumber));
+    await this.dialog.waitFor({ state: "visible" });
+
+    const dropdown = this.dialog.getByRole("combobox", {
+      name: /Clinical Findings/i,
+    });
+    await dropdown.click();
+
+    for (let index = 0; index < findings.length; index++) {
+      const checkbox = this.findingCheckbox(findings[index]);
+      await expect(checkbox).toBeVisible();
+      await checkbox.check({ force: true });
+
+      if (
+        index < findings.length - 1 &&
+        !(await checkbox.isVisible().catch(() => false))
+      ) {
+        await dropdown.click();
+      }
+    }
+
+    await this.dialogSubmitBtn.click();
+    await this.dialog.waitFor({ state: "hidden" });
   }
    
   
