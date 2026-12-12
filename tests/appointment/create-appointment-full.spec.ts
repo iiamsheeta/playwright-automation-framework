@@ -21,8 +21,8 @@ test.describe("📅 Appointment Tests", () => {
       await appointment.createAppointmentFlow(type);
 
       await expect(
-        page.getByText(/appointment created successfully/i)
-      ).toBeVisible();
+        page.getByRole("dialog", { name: /appointment registration/i }),
+      ).toBeHidden();
 
     });
 

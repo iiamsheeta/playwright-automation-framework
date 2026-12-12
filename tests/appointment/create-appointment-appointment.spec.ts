@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { Navigation } from "../../utils/navigation";
 import { AppointmentPage } from "../../pages/appointment/AppointmentPage";
 
@@ -15,7 +15,7 @@ test("Create Appointment - Sidebar Flow", async ({ page }) => {
   await appointment.openCaseIdDropdown();
   await appointment.selectCaseId();
 
-  const dateTime = await appointment.selectRandomDateTime();
+  await appointment.selectRandomDateTime();
 
   await appointment.openDoctorDropdown();
   await appointment.selectDoctor();
@@ -33,4 +33,8 @@ test("Create Appointment - Sidebar Flow", async ({ page }) => {
   await appointment.fillConsultationFees();
 
   await appointment.saveAppointment();
+
+  await expect(
+    page.getByRole("dialog", { name: /appointment registration/i }),
+  ).toBeHidden();
 });

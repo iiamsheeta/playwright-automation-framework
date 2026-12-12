@@ -503,28 +503,99 @@ export class AppointmentPage {
   async deleteAppointment() {
     await this.showAllAppointments();
 
-    const row = this.page.locator("table tbody tr").first();
+    const statusFilter = this.page.getByRole("button", { name: "By Status" });
+    await statusFilter.click();
+    const statusMenu = this.page.getByRole("menu");
+    await expect(statusMenu).toBeVisible();
 
-    await expect(row).toBeVisible();
+    const statusOptions = statusMenu.getByRole("menuitem");
+    const statusOptionCount = await statusOptions.count();
+    let deletableStatusOption: Locator | undefined;
 
-    const caseId = await row.locator("td").first().innerText();
+    for (let index = 0; index < statusOptionCount; index++) {
+      const option = statusOptions.nth(index);
+      const text = (await option.innerText()).trim();
+      if (/^(not confirmed|unconfirmed|unconfirm)$/i.test(text)) {
+        deletableStatusOption = option;
+        break;
+      }
+    }
 
-    await row.locator("button").last().click();
+    if (!deletableStatusOption) {
+      await this.page.keyboard.press("Escape");
+      throw new Error("The status filter has no Unconfirmed option.");
+    }
 
-    await this.page
-      .getByRole("menuitem")
-      .filter({ hasText: "Delete Appointment" })
-      .click();
+    await deletableStatusOption.click();
+    await expect(statusMenu).toBeHidden();
+
+    const rows = this.page.locator("table tbody tr");
+    await expect(rows.first()).toBeVisible();
+
+    let deletedRowText: string | undefined;
+    while (!deletedRowText) {
+      const rowCount = await rows.count();
+
+      for (let index = 0; index < rowCount; index++) {
+        const row = rows.nth(index);
+        const statusCells = row.locator("td");
+        if ((await statusCells.count()) < 7) continue;
+
+        const appointmentStatus = (await statusCells.nth(5).innerText()).trim();
+        const paymentStatus = (await statusCells.nth(6).innerText()).trim();
+
+        if (
+          !/^(not confirmed|unconfirmed|unconfirm)$/i.test(appointmentStatus) &&
+          !/^(not confirmed|unconfirmed|unconfirm)$/i.test(paymentStatus)
+        ) {
+          continue;
+        }
+
+        await row.locator("button").last().click();
+
+        const menu = this.page.getByRole("menu");
+        await expect(menu).toBeVisible();
+
+        const deleteOption = menu.getByRole("menuitem", {
+          name: /delete appointment/i,
+        });
+
+        if (await deleteOption.isEnabled()) {
+          deletedRowText = (await row.innerText()).trim();
+          await deleteOption.click();
+          break;
+        }
+
+        await this.page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+      }
+
+      if (!deletedRowText) {
+        const nextPage = this.page.getByRole("button", { name: "Next page" });
+        if (!(await nextPage.isEnabled())) break;
+        await nextPage.click();
+        await expect(rows.first()).toBeVisible();
+      }
+    }
+
+    if (!deletedRowText) {
+      throw new Error(
+        "No Unconfirmed appointment is available. Create one from the patient profile in the mobile app before running this test.",
+      );
+    }
 
     await this.page.getByText("Are You Sure?").waitFor();
 
     await this.page.getByRole("button", { name: "Delete" }).click();
 
     await this.page.waitForLoadState("networkidle");
+    await expect(this.page.getByText("Are You Sure?")).toBeHidden();
 
-    await expect(
-      this.page.locator("table tbody").getByText(caseId),
-    ).not.toBeVisible();
+    const refreshIcon = this.page.locator('mat-icon:has-text("refresh")');
+    await refreshIcon.click();
+    await this.page.locator(".ngx-overlay").waitFor({ state: "hidden" }).catch(() => {});
+
+    await expect(rows.filter({ hasText: deletedRowText })).toHaveCount(0);
   }
   async selectMenuOption(buttonName: string, optionName: string) {
     const button = this.page.getByRole("button", { name: buttonName });
@@ -759,9 +830,7 @@ export class AppointmentPage {
   }
 
   async selectModeOfPayment() {
-    const paymentOptions = this.page
-      .getByRole("listbox")
-      .getByRole("option");
+    const paymentOptions = this.dropdownOptions;
 
     await expect(paymentOptions.first()).toBeVisible();
 
@@ -812,7 +881,11 @@ export class AppointmentPage {
   async createAppointmentFlow(paymentType: PaymentType = "FULL") {
     console.log(`🚀 Creating appointment with type: ${paymentType}`);
 
-    // Optional validation
+    if (paymentType === "NEW_CASE") {
+      await this.selectNewCaseCheckbox();
+    }
+
+    await this.selectPatientFromDropdown();
     await expect(this.patientInput).toHaveValue(/.+/);
 
     if (paymentType !== "NEW_CASE") {
