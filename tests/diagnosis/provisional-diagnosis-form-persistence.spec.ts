@@ -1,32 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { AppointmentPage } from "../../pages/appointment/AppointmentPage";
-import { PatientPage } from "../../pages/patient/PatientPage";
-import { ProvisionalDiagnosisPage } from "../../pages/provisional diagnosis/ProvisionalDiagnosisPage";
 import { TreatmentPlanPage } from "../../pages/treatment-plan/TreatmentPlanPage";
+import { openProvisionalDiagnosis } from "./provisional-diagnosis-test-helpers";
 
 test("diagnosis form values persist after navigating back", async ({ page }) => {
   test.setTimeout(120_000);
 
-  const appointmentPage = new AppointmentPage(page);
-  const patientPage = new PatientPage(page);
-  const diagnosisPage = new ProvisionalDiagnosisPage(page);
+  const { diagnosisPage } = await openProvisionalDiagnosis(page);
   const treatmentPage = new TreatmentPlanPage(page);
-
-  await page.goto("/user/appointment");
-
-  const hasConfirmedAppointment =
-    await appointmentPage.hasGreenConfirmedAppointment();
-
-  if (!hasConfirmedAppointment) {
-    await patientPage.navigateToPatientModule();
-    await appointmentPage.openCreateAppointment();
-    await appointmentPage.fillAppointmentForm();
-    await appointmentPage.saveAppointment();
-  }
-
-  await page.goto("/user/appointment");
-  await appointmentPage.openProvisionalDiagnosisFlow();
-  await diagnosisPage.verifyPageLoaded();
 
   await diagnosisPage.fillForm();
   await diagnosisPage.selectToothAndFinding("55", "Bleeding From Gums");

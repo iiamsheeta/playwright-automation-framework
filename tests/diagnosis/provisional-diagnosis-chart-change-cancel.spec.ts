@@ -1,30 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { AppointmentPage } from "../../pages/appointment/AppointmentPage";
-import { PatientPage } from "../../pages/patient/PatientPage";
-import { ProvisionalDiagnosisPage } from "../../pages/provisional diagnosis/ProvisionalDiagnosisPage";
+import { openProvisionalDiagnosis } from "./provisional-diagnosis-test-helpers";
 
 test("canceling a dental chart change preserves diagnosis data", async ({ page }) => {
   test.setTimeout(120_000);
 
-  const appointmentPage = new AppointmentPage(page);
-  const patientPage = new PatientPage(page);
-  const diagnosisPage = new ProvisionalDiagnosisPage(page);
-
-  await page.goto("/user/appointment");
-
-  const hasConfirmedAppointment =
-    await appointmentPage.hasGreenConfirmedAppointment();
-
-  if (!hasConfirmedAppointment) {
-    await patientPage.navigateToPatientModule();
-    await appointmentPage.openCreateAppointment();
-    await appointmentPage.fillAppointmentForm();
-    await appointmentPage.saveAppointment();
-  }
-
-  await page.goto("/user/appointment");
-  await appointmentPage.openProvisionalDiagnosisFlow();
-  await diagnosisPage.verifyPageLoaded();
+  const { diagnosisPage } = await openProvisionalDiagnosis(page);
 
   await diagnosisPage.selectToothAndFinding("55", "Bleeding From Gums");
 

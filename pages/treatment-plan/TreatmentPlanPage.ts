@@ -176,6 +176,41 @@ export class TreatmentPlanPage {
     await priceInput.fill(value);
   }
 
+  async getDiscountInput(stepIndex: number = 0) {
+    const panel = this.page.getByRole("tabpanel", {
+      name: /treatment planning/i,
+    });
+    const input = panel
+      .getByText("Discount", { exact: true })
+      .nth(stepIndex)
+      .locator("..")
+      .getByRole("spinbutton");
+    await expect(input).toBeVisible();
+    return input;
+  }
+
+  async selectDiscountType(type: string, stepIndex: number = 0) {
+    const panel = this.page.getByRole("tabpanel", {
+      name: /treatment planning/i,
+    });
+    const dropdown = panel.getByRole("combobox").nth(stepIndex * 3 + 2);
+    await dropdown.selectOption({ label: type });
+    await expect(dropdown.locator("option:checked")).toHaveText(type);
+  }
+
+  async getNetTotalInput(stepIndex: number = 0) {
+    const panel = this.page.getByRole("tabpanel", {
+      name: /treatment planning/i,
+    });
+    const input = panel
+      .getByText("Net Total", { exact: true })
+      .nth(stepIndex)
+      .locator("..")
+      .getByRole("spinbutton");
+    await expect(input).toBeVisible();
+    return input;
+  }
+
   // =========================
   // NEXT STEP
   // =========================

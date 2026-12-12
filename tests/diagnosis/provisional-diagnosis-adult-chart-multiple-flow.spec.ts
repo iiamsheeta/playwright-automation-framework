@@ -1,38 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { AppointmentPage } from "../../pages/appointment/AppointmentPage";
-import { PatientPage } from "../../pages/patient/PatientPage";
-import { ProvisionalDiagnosisPage } from "../../pages/provisional diagnosis/ProvisionalDiagnosisPage";
-import { TreatmentPlanPage } from "../../pages/treatment-plan/TreatmentPlanPage";
-import { PrescriptionPage } from "../../pages/prescription/PrescriptionPage";
-import { SignaturePage } from "../../pages/signature/SignaturePage";
+import {
+  completeProvisionalDiagnosis,
+  openProvisionalDiagnosis,
+} from "./provisional-diagnosis-test-helpers";
 
 test("complete diagnosis flow with adult chart, multiple teeth, findings, and treatments", async ({
   page,
 }) => {
   test.setTimeout(180_000);
 
-  const appointmentPage = new AppointmentPage(page);
-  const patientPage = new PatientPage(page);
-  const diagnosisPage = new ProvisionalDiagnosisPage(page);
-  const treatmentPage = new TreatmentPlanPage(page);
-  const prescriptionPage = new PrescriptionPage(page);
-  const signaturePage = new SignaturePage(page);
-
-  await page.goto("/user/appointment");
-
-  const hasConfirmedAppointment =
-    await appointmentPage.hasGreenConfirmedAppointment();
-
-  if (!hasConfirmedAppointment) {
-    await patientPage.navigateToPatientModule();
-    await appointmentPage.openCreateAppointment();
-    await appointmentPage.fillAppointmentForm();
-    await appointmentPage.saveAppointment();
-  }
-
-  await page.goto("/user/appointment");
-  await appointmentPage.openProvisionalDiagnosisFlow();
-  await diagnosisPage.verifyPageLoaded();
+  const { diagnosisPage } = await openProvisionalDiagnosis(page);
 
   await diagnosisPage.selectDentalChart("FDI Adult");
   await diagnosisPage.fillForm();
@@ -60,25 +37,8 @@ test("complete diagnosis flow with adult chart, multiple teeth, findings, and tr
   await expect(diagnosisPage.nextStepButton).toBeEnabled();
 
   await diagnosisPage.addComment();
-  await diagnosisPage.goToNextStep();
-
-  await treatmentPage.verifyPageLoaded();
-  await treatmentPage.clickAddTreatmentStep();
-  await treatmentPage.selectTooth("11");
-  await treatmentPage.selectFirstAvailableProcedure();
-
-  await treatmentPage.clickAddTreatmentStep();
-  await treatmentPage.selectTooth("12", 1);
-  await treatmentPage.selectFirstAvailableProcedure(1);
-  await treatmentPage.goToNextStep();
-
-  await prescriptionPage.verifyPageLoaded();
-  await prescriptionPage.addMedicine();
-  await prescriptionPage.goToNextStep();
-
-  await signaturePage.verifyPageLoaded();
-  await signaturePage.openSignaturePad();
-  await signaturePage.drawSignature();
-  await signaturePage.submitSignature();
-  await signaturePage.saveDiagnosis();
+  await completeProvisionalDiagnosis(page, diagnosisPage, [
+    { tooth: "11" },
+    { tooth: "12" },
+  ]);
 });
